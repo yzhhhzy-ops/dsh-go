@@ -4,6 +4,12 @@
 
 DeepSeek Harness 里的围棋插件：KataGo 引擎对弈、复盘、数子，左侧栏点开就能下，也能通过工具让 agent 下。
 
+## 截图
+
+| 开一局 | 对局中（带复盘） | 五子棋 |
+|---|---|---|
+| ![开一局](assets/screenshots/go-start.png) | ![对局中](assets/screenshots/go-midgame.png) | ![五子棋](assets/screenshots/gomoku.png) |
+
 ## 依赖
 
 - 装了 DSH（DeepSeek Harness）的机器
