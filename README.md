@@ -1,6 +1,7 @@
 # dsh-go · 围棋
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+[![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
 
 DeepSeek Harness 里的围棋插件：KataGo 引擎对弈、复盘、数子，左侧栏点开就能下，也能通过工具让 agent 下。
 
