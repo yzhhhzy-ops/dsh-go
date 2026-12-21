@@ -171,7 +171,7 @@ let 引擎已知手数 = 0;
 
 async function 起引擎() {
   if (!引擎在不在()) {
-    throw new Error(`找不到引擎：${引擎目录}\n要么路径不对，要么模型没复制过来。`);
+    throw new Error(`找不到引擎：${引擎目录}\n引擎不随插件走，要自己装。看插件 README 的「怎么把引擎装上」那一节（https://github.com/yzhhhzy-ops/dsh-go#怎么把引擎装上），或者把 DSH_GO_ENGINE 指到已经装好的引擎目录。`);
   }
   if (!下棋引擎.进程) 引擎已知手数 = 0;
   下棋引擎.起();
@@ -547,7 +547,7 @@ async function 猜先后开局() {
 async function 数子() {
   const j0 = 拿局();
   if (j0?.棋种 === '五子棋') throw new Error('五子棋不数子 —— 连成五个就赢了');
-  if (!引擎在不在()) throw new Error('引擎不在');
+  if (!引擎在不在()) throw new Error(`还没装 KataGo 引擎（找的是 ${引擎目录}）。装法看 README 的「怎么把引擎装上」。`);
   const j = 拿局();
   await 起引擎();
   await 下棋引擎.发(`boardsize ${j.size}`);
@@ -685,6 +685,7 @@ function serve(req, res) {
       ok: true,
       size: j.size, komi: j.komi, 盘: j.盘, 谱: j.谱, 提: j.提,
       完: j.完, 结果: j.结果, 复盘: j.复盘 ?? null, 引擎: 下棋引擎.进程 ? '在' : '歇着',
+      有引擎: 引擎在不在(),
       谱名: j.谱名 ?? '',
       对手: j.对手 ?? '引擎',
       棋种: j.棋种 ?? '围棋',
