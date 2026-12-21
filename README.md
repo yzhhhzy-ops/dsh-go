@@ -10,25 +10,31 @@ DeepSeek Harness 里的围棋插件：KataGo 引擎对弈、复盘、数子，�
 - Node.js ≥ 22
 - **KataGo 引擎（自己下载，不随包）** —— 见下
 
-### KataGo 引擎
+### 怎么把引擎装上
 
-插件默认去 `~/.dsh/tools/katago/` 找引擎，也可以用环境变量 `DSH_GO_ENGINE` 指到别处。
+引擎**不随这个仓库**（几百 MB，还分系统和显卡），要自己下：
 
-目录里要有这些东西（Windows 版，v1.11.0 OpenCL 实测可用）：
+1. 去 KataGo 的 GitHub Releases 下对应平台的可执行文件：<https://github.com/lightvector/KataGo/releases> 。Windows 版解压出来有 `katago.exe` 和几个 dll；本项目在 **v1.11.0 + OpenCL 后端** 上测过。
+2. 下网络权重：Releases 页里附了网络文件，也可以去 <https://katagotraining.org/> 找最新的（`*.bin.gz`）。**两个网络都放 `networks/` 目录**：对弈用的重命名成 `陪练.bin.gz`，复盘/形势用的重命名成 `分析.bin.gz`（名字是代码里写死的，或者改 `src/engine.js` 的 `陪练网络` / `分析网络`）。
+3. 配置文件：把 KataGo 自带的 `gtp_custom.cfg` 和 `analysis_example.cfg` 拷进引擎目录，改两处：
+   - `logDir` / `homeDataDir` 指到你自己能写的目录（缓存、OpenCL tuning 都在那儿）
+   - `analysis_example.cfg` 里设 `reportAnalysisWinratesAs = BLACK`（代码按这个读胜率）
+4. 目录摆成这样：
 
 ```
-katago/
-  katago.exe                        # 可执行文件 + 同目录的运行库 dll
-  networks/陪练.bin.gz               # 对弈用的网络
-  networks/分析.bin.gz               # 复盘 / 形势用的网络
-  gtp_custom.cfg                    # GTP 模式配置
-  analysis_example.cfg              # analysis 模式配置
+~/.dsh/tools/katago/
+  katago.exe
+  *.dll
+  networks/陪练.bin.gz
+  networks/分析.bin.gz
+  gtp_custom.cfg
+  analysis_example.cfg
 ```
 
-- 网络文件名是写死的（`陪练.bin.gz` / `分析.bin.gz`），换别的网络重命名成这两个，或改 `src/engine.js` 里的 `陪练网络` / `分析网络`。
-- 两份 cfg 里 `logDir` / `homeDataDir` 指到可写目录（缓存、KataGo 的 OpenCL tuning 都放那儿）。
-- `analysis_example.cfg` 里要 `reportAnalysisWinratesAs = BLACK`（代码按这个读胜率）。
+默认去 `~/.dsh/tools/katago/` 找，也可以用环境变量 `DSH_GO_ENGINE` 指到别处。
+
 - cfg 不能带 BOM，路径用正斜杠。
+- Windows 上实测；别的系统得把 `engine.js` 里的 `katago.exe` 改成对应可执行文件名。
 
 ## 安装
 
