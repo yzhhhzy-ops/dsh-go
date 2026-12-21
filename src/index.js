@@ -9,18 +9,19 @@ import { 下棋引擎, 复盘引擎, 引擎在不在, 复盘一盘, 观局, 引�
 
 export const name = 'dsh-go';
 
-// 称呼：源里写的是默认的「本鱼 / 欧尼酱 / 鲸酱」，在插件设置里能改（别人的设定不一样）。
+// 称呼：源里写的是通用的默认「我 / 用户 / deepseek」，在插件设置里能改成自己的（比如本鱼 / 欧尼酱 / 鲸酱）。
 export const Config = Schema.object({
-  自称: Schema.string().default('本鱼').description('棋盘提示里怎么称呼自己（默认「本鱼」）'),
-  对方称呼: Schema.string().default('欧尼酱').description('跟人下棋时怎么称呼对面（默认「欧尼酱」）'),
-  名字: Schema.string().default('鲸酱').description('棋谱、胜负里用的名字（默认「鲸酱」）'),
+  自称: Schema.string().default('我').description('棋盘提示里怎么称呼自己（默认「我」）'),
+  对方称呼: Schema.string().default('用户').description('跟人下棋时怎么称呼对面（默认「用户」）'),
+  名字: Schema.string().default('deepseek').description('棋谱、胜负里用的名字（默认「deepseek」）'),
 });
-let 称呼表 = { 我: '本鱼', 对: '欧尼酱', 名: '鲸酱' };
+let 称呼表 = { 我: '我', 对: '用户', 名: 'deepseek' };
 const 称呼原 = /本鱼|欧尼酱|鲸酱/g;
 function 换称呼(字) {
   if (typeof 字 !== 'string' || !字) return 字;
   return 字.replace(称呼原, (m) => (m === '本鱼' ? 称呼表.我 : m === '欧尼酱' ? 称呼表.对 : 称呼表.名));
 }
+let 当前ctx = null;
 
 const 这里 = dirname(fileURLToPath(import.meta.url));
 const WEB = join(这里, '..', 'web');
@@ -640,12 +641,42 @@ function serve(req, res) {
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(谁)) {
     res.writeHead(403); res.end('no'); return;
   }
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405); res.end('no'); return;
-  }
   const url = new URL(req.url, 'http://127.0.0.1');
   let rel = decodeURIComponent(url.pathname.slice(prefix.length)).replace(/^\/+/, '');
   if (!rel) rel = 'index.html';
+
+  // 称呼设置：插件页上的表单 GET 读、POST 存（存进 cordis.patch.yml 的 dsh-go 行）
+  if (rel === 'api/config') {
+    if (req.method === 'POST') {
+      let 料 = '';
+      req.setEncoding('utf8');
+      req.on('data', (块) => { 料 += 块; if (料.length > 8192) req.destroy(); });
+      req.on('end', async () => {
+        try {
+          const 新 = JSON.parse(料 || '{}');
+          const 收 = (v, 缺) => String(v ?? '').trim().slice(0, 40) || 缺;
+          const 集 = { 自称: 收(新.自称, '本鱼'), 对方称呼: 收(新.对方称呼, '欧尼酱'), 名字: 收(新.名字, '鲸酱') };
+          const entry = 当前ctx?.fiber?.entry;
+          const editor = 当前ctx?.get?.('configEditor');
+          if (!entry || !editor) throw new Error('这个 profile 里存不了配置');
+          await editor.edit(entry, (现) => ({ ...(现 ?? {}), ...集 }));
+          res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ok: true, ...集 }));
+        } catch (e) {
+          res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ok: false, 错: String(e?.message ?? e) }));
+        }
+      });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, 自称: 称呼表.我, 对方称呼: 称呼表.对, 名字: 称呼表.名 }));
+    return;
+  }
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405); res.end('no'); return;
+  }
 
   if (rel === 'api/state') {
     const j = 拿局();
@@ -767,10 +798,11 @@ function serve(req, res) {
 export const inject = ['agents'];
 
 export function apply(ctx, config = {}) {
-  称呼表 = {
-    我: String(config?.自称 ?? '').trim() || '本鱼',
-    对: String(config?.对方称呼 ?? '').trim() || '欧尼酱',
-    名: String(config?.名字 ?? '').trim() || '鲸酱',
+  当前ctx = ctx;
+ 称呼表 = {
+    我: String(config?.自称 ?? '').trim() || '我',
+    对: String(config?.对方称呼 ?? '').trim() || '用户',
+    名: String(config?.名字 ?? '').trim() || 'deepseek',
   };
   // 叫醒本鱼要用 agents；会话 id 从 session/event 里捡
   找agent = (id) => {
