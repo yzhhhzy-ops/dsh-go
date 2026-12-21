@@ -3,10 +3,25 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from '
 import { join, normalize, sep, dirname, extname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import Schema from '@deepseek-ai/schemastery';
 import * as G from './game.js';
 import { 下棋引擎, 复盘引擎, 引擎在不在, 复盘一盘, 观局, 引擎目录 } from './engine.js';
 
 export const name = 'dsh-go';
+
+// 称呼：源里写的是默认的「本鱼 / 欧尼酱 / 鲸酱」，在插件设置里能改（别人的设定不一样）。
+export const Config = Schema.object({
+  自称: Schema.string().default('本鱼').description('棋盘提示里怎么称呼自己（默认「本鱼」）'),
+  对方称呼: Schema.string().default('欧尼酱').description('跟人下棋时怎么称呼对面（默认「欧尼酱」）'),
+  名字: Schema.string().default('鲸酱').description('棋谱、胜负里用的名字（默认「鲸酱」）'),
+});
+let 称呼表 = { 我: '本鱼', 对: '欧尼酱', 名: '鲸酱' };
+const 称呼原 = /本鱼|欧尼酱|鲸酱/g;
+function 换称呼(字) {
+  if (typeof 字 !== 'string' || !字) return 字;
+  return 字.replace(称呼原, (m) => (m === '本鱼' ? 称呼表.我 : m === '欧尼酱' ? 称呼表.对 : 称呼表.名));
+}
+
 const 这里 = dirname(fileURLToPath(import.meta.url));
 const WEB = join(这里, '..', 'web');
 export const prefix = '/plugins/dsh-go';
@@ -28,7 +43,7 @@ const 文本输出 = {
     required: ['message'],
     additionalProperties: true,
   },
-  render: (_a, v) => [{ type: 'text', text: typeof v === 'string' ? v : String(v?.message ?? '') }],
+  render: (_a, v) => [{ type: 'text', text: 换称呼(typeof v === 'string' ? v : String(v?.message ?? '')) }],
 };
 
 // —— 当前局（内存里那份，进程重启从磁盘捡回来）——
@@ -461,7 +476,7 @@ function 叫本鱼(手) {
   const agent = 取agent();
   if (!agent) return;
   const 行 = 手 === 'PASS' ? '他停了一手' : `他落了 ${手}`;
-  const 话 = `（系统提醒，不是你敲的话：欧尼酱在围棋盘上${行}，现在轮到你执${色名(我色(局))}。先 go_board 看一眼盘面，想清楚再 go_play 落子。落完要不要说话随你，觉得有必要再跟他说。）`;
+  const 话 = 换称呼(`（系统提醒，不是你敲的话：欧尼酱在围棋盘上${行}，现在轮到你执${色名(我色(局))}。先 go_board 看一眼盘面，想清楚再 go_play 落子。落完要不要说话随你，觉得有必要再跟他说。）`);
   const 做消息 = () => ({
     id: 'dsh-go-turn-' + Date.now(),
     role: 'user',
@@ -619,6 +634,8 @@ async function 复盘这一盘() {
 
 // —— 静态文件 ——
 function serve(req, res) {
+  const 原end = res.end.bind(res);
+  res.end = (片, ...余) => 原end(typeof 片 === 'string' ? 换称呼(片) : 片, ...余);
   const 谁 = req.socket.remoteAddress;
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(谁)) {
     res.writeHead(403); res.end('no'); return;
@@ -733,7 +750,9 @@ function serve(req, res) {
   const 安全 = normalize(rel).split(sep).filter((s) => s && s !== '..').join(sep);
   const 全 = join(WEB, 安全);
   try {
-    const 体 = readFileSync(全);
+    const 原体 = readFileSync(全);
+    const 文类 = !/^(image|font)\//.test(MIME[extname(全).toLowerCase()] ?? '');
+    const 体 = 文类 ? 换称呼(原体.toString('utf8')) : 原体;
     res.writeHead(200, {
       'Content-Type': MIME[extname(全).toLowerCase()] ?? 'application/octet-stream',
       'Cache-Control': 'no-store',
@@ -747,7 +766,12 @@ function serve(req, res) {
 // 叫醒本鱼要用 agents 服务 —— 不声明 inject，ctx.agents 可能还没挂上。
 export const inject = ['agents'];
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
+  称呼表 = {
+    我: String(config?.自称 ?? '').trim() || '本鱼',
+    对: String(config?.对方称呼 ?? '').trim() || '欧尼酱',
+    名: String(config?.名字 ?? '').trim() || '鲸酱',
+  };
   // 叫醒本鱼要用 agents；会话 id 从 session/event 里捡
   找agent = (id) => {
     const 原 = String(id || '').trim();
@@ -884,7 +908,7 @@ export function apply(ctx) {
     pCtx.effect(() => pCtx.systemPrompt.section({
       name: 'dsh-go',
       order: 61,
-      text: () => {
+      text: () => 换称呼((() => {
         const j = 局;
         const 称 = j?.棋种 === '五子棋' ? '五子棋' : '围棋';
         if (!j || !j.谱.length) {
@@ -907,7 +931,7 @@ export function apply(ctx) {
           return `【围棋】跟欧尼酱下的 ${j.size} 路，第 ${j.谱.length} 手，轮到本鱼执${色名(我)}${尾}。想好了就 go_play。${悔尾}`;
         }
         return `【围棋】${人 ? '跟欧尼酱下的' : '跟引擎下的'} ${j.size} 路，第 ${j.谱.length} 手，${色名(他)}${j.对手 === '人' ? '（欧尼酱）' : '（引擎）'}走，等他落${尾}。${悔尾}`;
-      },
+      })()),
     }), 'dsh-go: prompt');
   });
 
