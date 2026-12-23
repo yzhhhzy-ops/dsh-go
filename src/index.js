@@ -970,7 +970,7 @@ export function apply(ctx, config = {}) {
 
   ctx.inject(['webServer'], (httpCtx) => {
     httpCtx.effect(() => {
-      const off = httpCtx.webServer.register({ kind: 'prefix', path: prefix, handler: serve });
+      const off = httpCtx.webServer.register({ kind: 'prefix', path: prefix, auth: 'required', handler: serve });
       return () => { if (typeof off === 'function') off(); };
     });
   });

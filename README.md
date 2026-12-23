@@ -13,7 +13,7 @@ DeepSeek Harness 里的围棋插件：KataGo 引擎对弈、复盘、数子，�
 
 ## 依赖
 
-- 装了 DSH（DeepSeek Harness）的机器
+- 装了 DSH（DeepSeek Harness）≥ 0.2.3 的机器
 - Node.js ≥ 22
 - **KataGo 引擎（自己下载，不随包）** —— 见下
 

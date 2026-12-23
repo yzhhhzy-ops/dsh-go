@@ -33,7 +33,10 @@
   .mv .n{width:24px;color:var(--dim);text-align:right}
   .mv .c{width:16px}
   .mv.last{color:var(--accent);font-weight:600}
-  #rv{padding:8px 10px;border-top:1px solid var(--line);max-height:34%;overflow-y:auto;font-size:12px}
+  #rv{padding:8px 10px;border-top:1px solid var(--line);height:30%;min-height:44px;overflow-y:auto;font-size:12px;flex:0 0 auto}
+  #rvsplit{flex:0 0 7px;cursor:ns-resize;position:relative;background:transparent;touch-action:none}
+  #rvsplit::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;height:3px;border-radius:2px;background:var(--line)}
+  #rvsplit:hover::after,#rvsplit.drag::after{background:var(--accent)}
   #rv h4{margin:0 0 5px;font-size:12px;color:var(--dim);font-weight:600}
   .ri{padding:2px 0;color:var(--ink)}
   .bad{color:var(--bad)} .warn{color:var(--warn)} .fine{color:var(--fine)}
@@ -100,6 +103,7 @@
   <div id="right">
     <div id="info">—</div>
     <div id="log"></div>
+    <div id="rvsplit" title="按住上下拖动，调整记谱和复盘的高度"></div>
     <div id="rv"><h4>复盘</h4><div id="rvlist" class="muted">下完一盘再说</div></div>
     <div id="chat">
       <h4 id="chathead"><span>聊天</span><span id="chatstate">…</span></h4>
@@ -463,6 +467,50 @@ $('chathead').onclick = (ev) => {
   $('chatbox').style.display = 聊天折了 ? 'none' : '';
   铺开();
 };
+
+// 记谱和复盘中间那条缝：按住上下拖，复盘框就跟着长/缩
+{
+  const 右栏 = $('right');
+  const 复盘框 = $('rv');
+  let 拖复盘 = null;
+  const 夹复盘高 = (h) => {
+    const 栏高 = 右栏.clientHeight;
+    const 信息高 = $('info').offsetHeight || 0;
+    const 聊天高 = $('chat').offsetHeight || 0;
+    const 顶 = 44;
+    const 底 = Math.max(顶, 栏高 - 信息高 - 聊天高 - 70);
+    return Math.max(顶, Math.min(底, h));
+  };
+  try {
+    const 存 = parseFloat(localStorage.getItem('go.rv高') || '');
+    if (isFinite(存) && 存 > 0) 复盘框.style.height = 存 + '%';
+  } catch (e) {}
+  const 柄 = $('rvsplit');
+  柄.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    拖复盘 = { 起Y: ev.clientY, 起高: 复盘框.getBoundingClientRect().height };
+    柄.classList.add('drag');
+    document.body.style.cursor = 'ns-resize';
+    try { 柄.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  柄.addEventListener('pointermove', (ev) => {
+    if (!拖复盘) return;
+    const 新 = 夹复盘高(拖复盘.起高 + (拖复盘.起Y - ev.clientY));
+    复盘框.style.height = 新 + 'px';
+  });
+  const 松拖 = () => {
+    if (!拖复盘) return;
+    拖复盘 = null;
+    柄.classList.remove('drag');
+    document.body.style.cursor = '';
+    try {
+      const 比 = 复盘框.getBoundingClientRect().height / Math.max(1, 右栏.clientHeight) * 100;
+      localStorage.setItem('go.rv高', (Math.round(比 * 10) / 10).toString());
+    } catch (e) {}
+  };
+  柄.addEventListener('pointerup', 松拖);
+  柄.addEventListener('pointercancel', 松拖);
+}
 
 setInterval(async () => { 画聊天(await 抓聊天()); }, 1500);
 抓聊天().then(画聊天);

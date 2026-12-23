@@ -1,6 +1,6 @@
 {
   "name": "dsh-go",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "DeepSeek Harness 围棋插件：KataGo 对弈与复盘，网页棋盘 + 工具调用。",
   "license": "SEE LICENSE IN LICENSE",
@@ -38,6 +38,7 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.3"
   }
 }
